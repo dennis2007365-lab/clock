@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#050508">
+<title>My Clock</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;font-family:Arial}
+  body{background:#050508;color:white;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100dvh;overflow:hidden}
+  .clock{position:relative;width:min(92vw, 360px);height:min(92vw, 360px)}
+  .ring{position:absolute;inset:0}
+  .num{position:absolute;top:50%;left:50%;font-weight:bold;display:flex;align-items:center;justify-content:center;color:#aaa}
+  .num.active-h{color:#ff2a6d!important;text-shadow:0 0 10px #ff2a6d}
+  .num.active-m{color:#00e5ff!important;text-shadow:0 0 10px #00e5ff}
+  .num.active-s{color:#a4ff6a!important;text-shadow:0 0 10px #a4ff6a}
+  .dot{position:absolute;top:50%;left:50%;background:#555;border-radius:50%}
+  .dot.active-dot{background:#a4ff6a;box-shadow:0 0 8px #a4ff6a}
+  /* FULL PHOTO - no crop, no funny zoom */
+  .photo{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);border-radius:20px;overflow:hidden;z-index:5;background:#000}
+  .photo img{width:100%;height:100%;object-fit:contain}
+  .time{margin-top:16px;font-size:24px;font-weight:bold;letter-spacing:2px}
+  .date{color:#888;font-size:13px;margin-top:3px}
+</style>
+</head>
+<body>
+<div class="clock" id="clock">
+  <div class="ring" id="hRing"></div>
+  <div class="ring" id="mRing"></div>
+  <div class="ring" id="sRing"></div>
+  <div class="ring" id="sDots"></div>
+  <div class="photo" id="photoBox"><img src="bestie.jpg.jpeg"></div>
+</div>
+<div class="time" id="timeBig">00 : 00 : 00</div>
+<div class="date" id="dateBig"></div>
+<script>
+let clockEl=document.getElementById('clock');
+let photoBox=document.getElementById('photoBox');
+let hRing,mRing,sRing,sDots,R_H,R_M,R_S;
+function build(){
+  let size=clockEl.offsetWidth;
+  R_H=size*0.28; R_M=size*0.375; R_S=size*0.46;
+  let ps=size*0.42;
+  photoBox.style.width=ps+'px'; photoBox.style.height=ps+'px';
+  document.getElementById('hRing').innerHTML="";
+  document.getElementById('mRing').innerHTML="";
+  document.getElementById('sRing').innerHTML="";
+  document.getElementById('sDots').innerHTML="";
+  function make(id,nums,radius,fs,color){
+    let ring=document.getElementById(id);
+    let step=360/nums.length;
+    nums.forEach((n,i)=>{
+      let el=document.createElement('div'); el.className='num';
+      el.textContent=String(n).padStart(2,'0');
+      el.style.fontSize=fs+'px'; el.style.width=fs*2.2+'px'; el.style.height=fs*2.2+'px';
+      el.style.margin=(-fs*1.1)+'px 0 0 '+(-fs*1.1)+'px'; el.style.color=color;
+      let a=i*step; el.dataset.val=n;
+      el.style.transform=`rotate(${a}deg) translateY(${-radius}px) rotate(${-a}deg)`;
+      ring.appendChild(el);
+    }); return ring;
+  }
+  hRing=make('hRing',[12,1,2,3,4,5,6,7,8,9,10,11],R_H,size*0.045,"#fff");
+  mRing=make('mRing',[0,5,10,15,20,25,30,35,40,45,50,55],R_M,size*0.035,"#aaa");
+  sRing=make('sRing',[0,5,10,15,20,25,30,35,40,45,50,55],R_S,size*0.028,"#777");
+  sDots=document.getElementById('sDots');
+  let ds=Math.max(3,size*0.01);
+  for(let i=0;i<60;i++){
+    let d=document.createElement('div'); d.className='dot';
+    d.style.width=ds+'px'; d.style.height=ds+'px'; d.style.margin=(-ds/2)+'px 0 0 '+(-ds/2)+'px';
+    d.dataset.val=i; d.style.transform=`rotate(${i*6}deg) translateY(${-R_S}px)`;
+    sDots.appendChild(d);
+  }
+}
+build(); window.addEventListener('resize',build);
+function update(){
+  let now=new Date(); let h24=now.getHours(); let h=h24%12; if(h===0)h=12;
+  let m=now.getMinutes(); let s=now.getSeconds(); let ms=now.getMilliseconds();
+  document.getElementById('timeBig').textContent=String(h24).padStart(2,'0')+" : "+String(m).padStart(2,'0')+" : "+String(s).padStart(2,'0');
+  let hDeg=(h%12)*30+m*0.5; let mDeg=m*6+s*0.1; let sDeg=s*6+ms*0.006;
+  hRing.style.transform=`rotate(${-hDeg}deg)`; mRing.style.transform=`rotate(${-mDeg}deg)`;
+  sRing.style.transform=`rotate(${-sDeg}deg)`; sDots.style.transform=`rotate(${-sDeg}deg)`;
+  [...hRing.children].forEach((el,i)=>{let a=i*30; el.style.transform=`rotate(${a}deg) translateY(${-R_H}px) rotate(${-a+hDeg}deg)`; el.classList.toggle('active-h',parseInt(el.dataset.val)===h);});
+  [...mRing.children].forEach((el,i)=>{let a=i*30; el.style.transform=`rotate(${a}deg) translateY(${-R_M}px) rotate(${-a+mDeg}deg)`; el.classList.toggle('active-m',parseInt(el.dataset.val)===Math.round(m/5)*5%60);});
+  [...sRing.children].forEach((el,i)=>{let a=i*30; el.style.transform=`rotate(${a}deg) translateY(${-R_S}px) rotate(${-a+sDeg}deg)`; el.classList.toggle('active-s',parseInt(el.dataset.val)===Math.round(s/5)*5%60);});
+  [...sDots.children].forEach(el=>el.classList.toggle('active-dot',parseInt(el.dataset.val)===s));
+  document.getElementById('dateBig').textContent=now.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
+}
+update(); setInterval(update,50);
+</script>
+</body>
+</html>
